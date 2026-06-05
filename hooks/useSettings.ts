@@ -420,6 +420,10 @@ export const useSettingsController = () => {
 
   // Check if setup is needed (any required step not configured)
   const needsSetup = useMemo(() => {
+    // Skip wizard entirely when running in mock mode (offline local dev).
+    // Redis/QStash/Meta are intentionally absent and the user can't fix them.
+    if (process.env.NEXT_PUBLIC_MOCK_META_API === 'true') return false;
+
     const health = healthQuery.data;
     if (!health) return false; // Don't show wizard while loading - show settings instead
 

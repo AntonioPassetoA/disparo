@@ -12,14 +12,40 @@ export class TemplateService {
      * Creates a WhatsApp Template (orchestrates Validation, Transformation, Sending, and DB Update)
      */
     async create(data: CreateTemplateInput): Promise<TemplateCreationResult> {
-        // 1. Authenticate / Get Credentials
+        // 2. Build the Strict Meta Payload (built early so mock can reuse it)
+        const metaPayload = this.buildMetaPayload(data)
+
+        // --- LOCAL DEV MOCK ---
+        // When MOCK_META_API=true, skip calling Meta and pretend the template was approved.
+        // Lets the full UI flow work without real Meta Business credentials.
+        if (process.env.MOCK_META_API === 'true') {
+            const mockId = `mock_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+            const mockStatus = 'APPROVED'
+            console.log(`[TemplateService] MOCK_META_API: fake-creating "${metaPayload.name}" → ${mockId} (${mockStatus})`)
+            if (data.itemId) {
+                try {
+                    await templateProjectDb.updateItem(data.itemId, {
+                        meta_id: mockId,
+                        meta_status: mockStatus,
+                    })
+                } catch (dbErr) {
+                    console.error(`[TemplateService] (mock) Failed to update DB for item ${data.itemId}`, dbErr)
+                }
+            }
+            return {
+                success: true,
+                name: metaPayload.name,
+                id: mockId,
+                status: mockStatus,
+                category: metaPayload.category,
+            }
+        }
+
+        // 1. Authenticate / Get Credentials (real flow)
         const credentials = await getWhatsAppCredentials()
         if (!credentials) {
             throw new Error('WhatsApp credentials not found')
         }
-
-        // 2. Build the Strict Meta Payload
-        const metaPayload = this.buildMetaPayload(data)
 
         // 3. Send to Meta API
         // URL da API (Versão atualizada v24.0)

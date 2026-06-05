@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getWhatsAppCredentials } from '@/lib/whatsapp-credentials'
+import { supabase } from '@/lib/supabase'
 
 // GET /api/templates/[name] - Buscar template específico
 export async function GET(
@@ -8,11 +9,47 @@ export async function GET(
 ) {
   try {
     const { name } = await params
+
+    // LOCAL DEV MOCK: read from local DB instead of Meta
+    if (process.env.MOCK_META_API === 'true') {
+      const { data: row, error } = await supabase
+        .from('template_project_items')
+        .select('name, content, header, footer, buttons, category, language, meta_status, updated_at')
+        .eq('name', name)
+        .not('meta_id', 'is', null)
+        .maybeSingle()
+
+      if (error) throw new Error(error.message)
+      if (!row) return NextResponse.json({ error: 'Template não encontrado' }, { status: 404 })
+
+      const components: Array<Record<string, unknown>> = []
+      if (row.header?.text) components.push({ type: 'HEADER', format: row.header.format || 'TEXT', text: row.header.text })
+      components.push({ type: 'BODY', text: row.content })
+      if (row.footer?.text) components.push({ type: 'FOOTER', text: row.footer.text })
+      if (row.buttons?.length) components.push({ type: 'BUTTONS', buttons: row.buttons })
+
+      return NextResponse.json({
+        id: row.name,
+        name: row.name,
+        category: row.category || 'UTILITY',
+        language: row.language || 'pt_BR',
+        status: row.meta_status || 'APPROVED',
+        content: row.content,
+        header: row.header?.text || row.header?.format || null,
+        footer: row.footer?.text || null,
+        buttons: row.buttons || [],
+        components,
+        qualityScore: null,
+        rejectedReason: null,
+        lastUpdated: row.updated_at,
+      })
+    }
+
     const credentials = await getWhatsAppCredentials()
-    
+
     if (!credentials?.businessAccountId || !credentials?.accessToken) {
       return NextResponse.json(
-        { error: 'Credenciais não configuradas.' }, 
+        { error: 'Credenciais não configuradas.' },
         { status: 401 }
       )
     }
@@ -80,11 +117,26 @@ export async function DELETE(
 ) {
   try {
     const { name } = await params
+
+    // LOCAL DEV MOCK: clear meta_id locally so it disappears from the
+    // "Aprovados (Meta)" list, without hitting Meta.
+    if (process.env.MOCK_META_API === 'true') {
+      const { error } = await supabase
+        .from('template_project_items')
+        .update({ meta_id: null, meta_status: null })
+        .eq('name', name)
+      if (error) throw new Error(error.message)
+      return NextResponse.json({
+        success: true,
+        message: `Template "${name}" deletado (mock local).`,
+      })
+    }
+
     const credentials = await getWhatsAppCredentials()
-    
+
     if (!credentials?.businessAccountId || !credentials?.accessToken) {
       return NextResponse.json(
-        { error: 'Credenciais não configuradas.' }, 
+        { error: 'Credenciais não configuradas.' },
         { status: 401 }
       )
     }

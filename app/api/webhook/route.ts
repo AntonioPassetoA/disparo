@@ -176,14 +176,9 @@ export async function POST(request: NextRequest) {
 
                   console.log(`✅ Delivered count incremented for campaign ${campaignId}`)
 
-                  // Auto-dismiss payment alerts when delivery succeeds
-                  // This means the payment issue was resolved
-                  // Auto-dismiss payment alerts when delivery succeeds
                   await supabase
                     .from('account_alerts')
-                    .update({ dismissed: 1 }) // Boolean/Integer? Schema says 1/0 usually in sqlite, check supabase schema? Assuming 1/0 ok or true/false. Postgres boolean usually true/false. Let's use true if possible, but existing code used 1.
-                    // Wait, existing was `dismissed = 1`. I'll stick to 1 or true.
-                    // Let's assume boolean `true` is safer for Supabase/Postgres.
+                    .update({ dismissed: true })
                     .eq('type', 'payment')
                     .eq('dismissed', false)
 

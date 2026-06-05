@@ -140,14 +140,6 @@ export async function POST(request: NextRequest) {
   // LEGACY WORKFLOW DISPATCH (for template-based campaigns)
   // =========================================================================
 
-  // Check if Upstash Workflow is configured
-  if (!process.env.QSTASH_TOKEN) {
-    return NextResponse.json(
-      { error: 'Serviço de workflow não configurado. Configure QSTASH_TOKEN.' },
-      { status: 503 }
-    )
-  }
-
   try {
     // Priority: NEXT_PUBLIC_APP_URL > VERCEL_PROJECT_PRODUCTION_URL > VERCEL_URL > localhost
     // VERCEL_PROJECT_PRODUCTION_URL is auto-set by Vercel to the production domain (stable)
@@ -158,6 +150,15 @@ export async function POST(request: NextRequest) {
       || 'http://localhost:3000'
 
     const isLocalhost = baseUrl.includes('localhost') || baseUrl.includes('127.0.0.1')
+
+    // QStash is only required when we'll actually call it (i.e. non-localhost prod).
+    // On localhost we hit /api/campaign/workflow directly.
+    if (!isLocalhost && !process.env.QSTASH_TOKEN) {
+      return NextResponse.json(
+        { error: 'Serviço de workflow não configurado. Configure QSTASH_TOKEN.' },
+        { status: 503 }
+      )
+    }
 
     console.log(`[Dispatch] Triggering workflow at: ${baseUrl}/api/campaign/workflow`)
     console.log(`[Dispatch] Template variables: ${JSON.stringify(resolvedTemplateVariables)}`)
@@ -173,10 +174,12 @@ export async function POST(request: NextRequest) {
     }
 
     if (isLocalhost) {
-      // DEV: Call workflow endpoint directly (QStash can't reach localhost)
-      console.log('[Dispatch] Localhost detected - calling workflow directly (bypassing QStash)')
+      // DEV: bypass QStash entirely. /api/campaign/workflow uses
+      // @upstash/workflow's `serve` which still requires QStash even when
+      // called directly. /api/campaign/workflow-local is the inline equivalent.
+      console.log('[Dispatch] Localhost detected - calling workflow-local (inline send)')
 
-      const response = await fetch(`${baseUrl}/api/campaign/workflow`, {
+      const response = await fetch(`${baseUrl}/api/campaign/workflow-local`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(workflowPayload),

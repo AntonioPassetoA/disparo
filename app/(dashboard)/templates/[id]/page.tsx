@@ -79,14 +79,22 @@ export default function TemplateProjectDetailsPage() {
                         body: JSON.stringify(payload)
                     });
 
-                    if (!response.ok) throw new Error('Falha na API');
+                    const result = await response.json().catch(() => null);
 
-                    const result = await response.json();
+                    if (!response.ok) {
+                        const msg = result?.error || result?.details?.[0]?.error || `HTTP ${response.status}`;
+                        throw new Error(msg);
+                    }
 
-                    if (result.results && result.results[0] && result.results[0].success) {
+                    // The route returns the single result object directly when posting 1 template,
+                    // or { templates: [...] } when posting many, or { failed: [...] } on partial success.
+                    const single = result?.success ? result : result?.templates?.[0];
+                    const failure = result?.failed?.[0];
+
+                    if (single?.success) {
                         results.push(item.id);
                     } else {
-                        throw new Error(result.results?.[0]?.error || 'Erro desconhecido');
+                        throw new Error(failure?.error || result?.message || 'Erro desconhecido');
                     }
                 } catch (e) {
                     console.error(`Erro ao enviar item ${item.name}`, e);
@@ -96,11 +104,18 @@ export default function TemplateProjectDetailsPage() {
         },
         onSuccess: (results) => {
             queryClient.invalidateQueries({ queryKey: ['template_projects', id] });
-            toast.success(`${results.length} templates enviados com sucesso para a Meta!`);
+            const total = selectedItems.length;
+            if (results.length === total) {
+                toast.success(`${results.length} templates enviados com sucesso!`);
+            } else if (results.length > 0) {
+                toast.warning(`${results.length}/${total} enviados. Verifique o console para detalhes dos que falharam.`);
+            } else {
+                toast.error('Nenhum template foi enviado. Veja o console para detalhes.');
+            }
             setSelectedItems([]);
         },
-        onError: () => {
-            toast.error('Erro ao enviar alguns templates. Verifique e tente novamente.');
+        onError: (err: Error) => {
+            toast.error(`Erro no envio: ${err.message}`);
         }
     });
 
@@ -110,15 +125,17 @@ export default function TemplateProjectDetailsPage() {
             const response = await fetch(`/api/template-projects/items/${itemId}`, {
                 method: 'DELETE',
             });
-            if (!response.ok) throw new Error('Falha ao excluir item');
+            if (!response.ok) {
+                const body = await response.json().catch(() => null);
+                throw new Error(body?.error || `HTTP ${response.status}`);
+            }
         },
         onSuccess: () => {
-            // Invalidate list
             queryClient.invalidateQueries({ queryKey: ['template_projects', id] });
             toast.success('Rascunho excluído');
         },
-        onError: () => {
-            toast.error('Erro ao excluir rascunho');
+        onError: (err: Error) => {
+            toast.error(`Erro ao excluir: ${err.message}`);
         }
     });
 
@@ -126,15 +143,18 @@ export default function TemplateProjectDetailsPage() {
     const syncProjectMutation = useMutation({
         mutationFn: async () => {
             const response = await fetch(`/api/template-projects/${id}/sync`, { method: 'POST' });
-            if (!response.ok) throw new Error('Falha ao sincronizar');
-            return response.json();
+            const body = await response.json().catch(() => null);
+            if (!response.ok) {
+                throw new Error(body?.error || `HTTP ${response.status}`);
+            }
+            return body;
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['template_projects', id] });
             toast.success('Status atualizados da Meta!');
         },
-        onError: () => {
-            toast.error('Erro ao sincronizar status.');
+        onError: (err: Error) => {
+            toast.error(`Erro ao sincronizar: ${err.message}`);
         }
     });
 

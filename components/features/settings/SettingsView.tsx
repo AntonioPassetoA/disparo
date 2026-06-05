@@ -5,6 +5,7 @@ import { AppSettings } from '../../../types';
 import { AccountLimits } from '../../../lib/meta-limits';
 import { PhoneNumber } from '../../../hooks/useSettings';
 import { AISettings } from './AISettings';
+import { BaileysSection } from './BaileysSection';
 
 interface WebhookStats {
   lastEventAt?: string | null;
@@ -520,6 +521,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         )}
 
+        {/* Baileys (WhatsApp Web não-oficial) */}
+        <BaileysSection />
+
         {/* Test Contact Section */}
         {settings.isConnected && (
           <div className="glass-panel rounded-2xl p-8">
@@ -641,11 +645,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               Webhooks são notificações que a Meta envia quando algo acontece (mensagem entregue, lida, etc).
             </p>
 
-            {/* SmartZap Webhook Info */}
+            {/* Disparo Webhook Info */}
             <div className="bg-blue-500/10 border border-blue-500/20 rounded-xl p-4 mb-6">
               <h4 className="font-medium text-blue-300 mb-3 flex items-center gap-2">
                 <Zap size={16} />
-                URL do Webhook SmartZap
+                URL do Webhook Disparo
               </h4>
 
               {/* Domain Selector - only show if multiple domains available */}
@@ -796,7 +800,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                                     {webhookStatus.status === 'smartzap' ? (
                                       <>
                                         <CheckCircle2 size={12} />
-                                        <span>SmartZap capturando eventos</span>
+                                        <span>Disparo capturando eventos</span>
                                       </>
                                     ) : webhookStatus.status === 'other' ? (
                                       <>
@@ -840,7 +844,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                                   {webhookStatus.level > 0 && (
                                     <span className="font-bold">#{webhookStatus.level}</span>
                                   )}
-                                  {webhookStatus.status === 'smartzap' ? 'SmartZap' : webhookStatus.levelName}
+                                  {webhookStatus.status === 'smartzap' ? 'Disparo' : webhookStatus.levelName}
                                   <ChevronDown size={12} className={`transition-transform ${isFunnelExpanded ? 'rotate-180' : ''}`} />
                                 </button>
 

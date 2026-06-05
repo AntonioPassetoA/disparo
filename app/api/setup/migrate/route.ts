@@ -26,12 +26,22 @@ export async function POST(request: NextRequest) {
 
         // Handle Nuclear Reset if requested
         if (action === 'reset') {
-            console.log('☢️ NUCLEAR RESET TRIGGERED ☢️')
+            // Safety: refuse to drop the public schema. In any real deployment,
+            // public hosts other apps' data (auth, storage extensions, etc).
+            // The reset is intended for the app's own schema only.
+            const targetSchema = (process.env.SUPABASE_SCHEMA || 'public').toLowerCase()
+            if (targetSchema === 'public') {
+                console.error('[reset] REFUSED: target schema is public. Set SUPABASE_SCHEMA to a dedicated schema first.')
+                return NextResponse.json({
+                    error: 'Reset bloqueado: schema "public" não pode ser apagado. Configure SUPABASE_SCHEMA com um schema dedicado (ex: "disparo") antes de usar reset.'
+                }, { status: 400 })
+            }
+            console.log(`[reset] DROP SCHEMA ${targetSchema} CASCADE`)
             await client.query(`
-                DROP SCHEMA public CASCADE;
-                CREATE SCHEMA public;
-                GRANT ALL ON SCHEMA public TO postgres;
-                GRANT ALL ON SCHEMA public TO public;
+                DROP SCHEMA IF EXISTS "${targetSchema}" CASCADE;
+                CREATE SCHEMA "${targetSchema}";
+                GRANT ALL ON SCHEMA "${targetSchema}" TO postgres;
+                GRANT ALL ON SCHEMA "${targetSchema}" TO public;
             `)
         }
 

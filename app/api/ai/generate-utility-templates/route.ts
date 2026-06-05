@@ -327,25 +327,47 @@ export async function POST(request: NextRequest) {
 
     const validation = validateBody(GenerateUtilityTemplatesSchema, body)
     if (!validation.success) {
+      const details = formatZodErrors(validation.error)
+      // Surface the first useful Zod message instead of a generic "Dados inválidos"
+      const firstMsg = Array.isArray(details) && details.length > 0
+        ? (typeof details[0] === 'string' ? details[0] : details[0]?.message || JSON.stringify(details[0]))
+        : 'Dados inválidos'
       return NextResponse.json(
-        { error: 'Dados inválidos', details: formatZodErrors(validation.error) },
+        { error: firstMsg, details },
         { status: 400 }
       )
     }
 
     const { prompt: userPrompt, quantity, language, useAgent } = validation.data
 
-    // Get API key from settings for both Agent and Judge
+    // Get AI provider, model and API key from settings (respects ai_provider setting)
+    type AIProviderId = 'google' | 'openai' | 'anthropic'
+    let provider: AIProviderId = 'google'
+    let model: string | undefined
     let apiKey: string | null = null
     try {
       const settingsResult = await supabase.admin
         ?.from('settings')
-        .select('value')
-        .eq('key', 'gemini_api_key')
-        .single()
-      apiKey = settingsResult?.data?.value || process.env.GOOGLE_GENERATIVE_AI_API_KEY || null
+        .select('key, value')
+        .in('key', ['ai_provider', 'ai_model', 'gemini_api_key', 'openai_api_key', 'anthropic_api_key'])
+      const rows: Array<{ key: string; value: string }> = settingsResult?.data || []
+      const map = new Map(rows.map(r => [r.key, r.value]))
+
+      const rawProvider = map.get('ai_provider') as AIProviderId | undefined
+      provider = rawProvider || 'google'
+      model = map.get('ai_model') || undefined
+
+      if (provider === 'openai') {
+        apiKey = map.get('openai_api_key') || process.env.OPENAI_API_KEY || null
+      } else if (provider === 'anthropic') {
+        apiKey = map.get('anthropic_api_key') || process.env.ANTHROPIC_API_KEY || null
+      } else {
+        apiKey = map.get('gemini_api_key') || process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GEMINI_API_KEY || null
+      }
     } catch {
-      apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY || null
+      // DB unavailable: fall back to env vars
+      apiKey = process.env.OPENAI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GEMINI_API_KEY || null
+      if (process.env.OPENAI_API_KEY) provider = 'openai'
     }
 
     // Detectar URLs no prompt
@@ -408,7 +430,7 @@ export async function POST(request: NextRequest) {
             header: t.header?.text || null,
             body: t.content
           })),
-          { apiKey }
+          { apiKey, provider, model }
         )
 
         // Confidence thresholds
@@ -444,7 +466,7 @@ export async function POST(request: NextRequest) {
             // Re-judge the fixed version
             const [retryJudgment] = await judgeTemplates(
               [{ name: template.name, header: currentHeader, body: currentContent }],
-              { apiKey }
+              { apiKey, provider, model }
             )
             currentJudgment = retryJudgment
           }

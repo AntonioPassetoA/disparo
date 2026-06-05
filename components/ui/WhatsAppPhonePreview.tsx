@@ -209,7 +209,7 @@ export const WhatsAppPhonePreview: React.FC<WhatsAppPhonePreviewProps> = ({
   components,
   variables,
   fallbackContent,
-  businessName = 'SmartZap Business',
+  businessName = 'Disparo Business',
   showEmptyState = true,
   emptyStateMessage = 'Selecione um template',
   size = 'lg',

@@ -45,7 +45,10 @@ export function getSupabaseAdmin(): SupabaseClient | null {
                 autoRefreshToken: false,
                 persistSession: false,
             },
-        })
+            db: {
+                schema: process.env.SUPABASE_SCHEMA || 'public',
+            },
+        }) as unknown as SupabaseClient
     }
     return _supabaseAdmin
 }
@@ -64,7 +67,11 @@ export function getSupabaseBrowser(): SupabaseClient | null {
     }
 
     if (!_supabaseBrowser) {
-        _supabaseBrowser = createClient(url, key)
+        _supabaseBrowser = createClient(url, key, {
+            db: {
+                schema: process.env.NEXT_PUBLIC_SUPABASE_SCHEMA || 'public',
+            },
+        }) as unknown as SupabaseClient
     }
     return _supabaseBrowser
 }

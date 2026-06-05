@@ -16,6 +16,21 @@ export async function POST(
             return NextResponse.json({ error: 'Project not found' }, { status: 404 })
         }
 
+        // LOCAL DEV MOCK: skip Meta calls and return current DB state as the "synced" result
+        if (process.env.MOCK_META_API === 'true') {
+            console.log(`[sync] MOCK_META_API: returning local items as synced (${project.items.length} items)`)
+            return NextResponse.json({
+                success: true,
+                synced: project.items.length,
+                results: project.items.map((it: any) => ({
+                    id: it.id,
+                    name: it.name,
+                    meta_status: it.meta_status || 'APPROVED',
+                    meta_id: it.meta_id,
+                })),
+            })
+        }
+
         const credentials = await getWhatsAppCredentials()
         if (!credentials) {
             return NextResponse.json({ error: 'WhatsApp credentials not found' }, { status: 500 })

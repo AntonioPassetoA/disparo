@@ -20,6 +20,8 @@ import type { RealtimeTable, RealtimeEventType, RealtimePayload, ChannelStatus }
  * @returns RealtimeChannel instance
  */
 export function createRealtimeChannel(channelName: string): RealtimeChannel | null {
+    // Local dev with PostgREST has no Realtime server. Disable subscriptions via env.
+    if (process.env.NEXT_PUBLIC_DISABLE_REALTIME === 'true') return null
     const supabase = getSupabaseBrowser()
     if (!supabase) return null
     return supabase.channel(channelName)

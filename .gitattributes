@@ -1,0 +1,6 @@
+# Force LF line endings on shell scripts and SQL — they break on VPS if CRLF
+*.sh    text eol=lf
+*.sql   text eol=lf
+*.conf  text eol=lf
+*.service text eol=lf
+.env*   text eol=lf

@@ -418,14 +418,17 @@ export const contactDb = {
             created_at: now,
         }))
 
-        // Use upsert to handle duplicates (phone is unique)
-        const { error } = await supabase
+        // Use upsert to handle duplicates (phone is unique). `select()` makes
+        // ignoreDuplicates return only rows that were actually inserted, so we
+        // can report imported vs duplicate counts accurately.
+        const { data, error } = await supabase
             .from('contacts')
             .upsert(rows, { onConflict: 'phone', ignoreDuplicates: true })
+            .select('id')
 
         if (error) throw error
 
-        return rows.length
+        return data?.length ?? 0
     },
 
     getTags: async (): Promise<string[]> => {

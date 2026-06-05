@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getWhatsAppCredentials } from '@/lib/whatsapp-credentials'
+import { supabase } from '@/lib/supabase'
 import { z } from 'zod'
 
 const BulkDeleteSchema = z.object({
@@ -12,18 +13,9 @@ const BulkDeleteSchema = z.object({
  */
 export async function POST(request: NextRequest) {
   try {
-    const credentials = await getWhatsAppCredentials()
-    
-    if (!credentials?.businessAccountId || !credentials?.accessToken) {
-      return NextResponse.json(
-        { error: 'Credenciais não configuradas' },
-        { status: 401 }
-      )
-    }
-
     const body = await request.json()
     const validation = BulkDeleteSchema.safeParse(body)
-    
+
     if (!validation.success) {
       return NextResponse.json(
         { error: validation.error.issues[0].message },
@@ -32,6 +24,38 @@ export async function POST(request: NextRequest) {
     }
 
     const { names } = validation.data
+
+    // LOCAL DEV MOCK: clear meta_id locally for the named templates.
+    if (process.env.MOCK_META_API === 'true') {
+      const { data, error } = await supabase
+        .from('template_project_items')
+        .update({ meta_id: null, meta_status: null })
+        .in('name', names)
+        .select('name')
+      if (error) {
+        return NextResponse.json({ error: error.message }, { status: 500 })
+      }
+      const deletedNames = (data || []).map((r) => r.name as string)
+      return NextResponse.json({
+        total: names.length,
+        deleted: deletedNames.length,
+        failed: names.length - deletedNames.length,
+        success: deletedNames,
+        errors: names
+          .filter((n) => !deletedNames.includes(n))
+          .map((n) => ({ name: n, error: 'Não encontrado no mock local' })),
+      })
+    }
+
+    const credentials = await getWhatsAppCredentials()
+
+    if (!credentials?.businessAccountId || !credentials?.accessToken) {
+      return NextResponse.json(
+        { error: 'Credenciais não configuradas' },
+        { status: 401 }
+      )
+    }
+
     const results = {
       total: names.length,
       deleted: 0,

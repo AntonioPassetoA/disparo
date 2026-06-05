@@ -1,0 +1,30 @@
+[Unit]
+Description=Disparo Next.js production server
+After=network.target postgrest-disparo.service
+Wants=postgrest-disparo.service
+
+[Service]
+Type=simple
+User=disparo
+Group=disparo
+WorkingDirectory=/var/www/disparo
+ExecStart=/usr/bin/node /var/www/disparo/.next/standalone/server.js
+EnvironmentFile=/var/www/disparo/.env.production
+Environment=NODE_ENV=production
+Environment=PORT=3002
+Environment=HOSTNAME=127.0.0.1
+Restart=always
+RestartSec=5
+
+# Security hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/www/disparo
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+
+[Install]
+WantedBy=multi-user.target

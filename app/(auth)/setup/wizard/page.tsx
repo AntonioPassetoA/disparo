@@ -675,7 +675,7 @@ function WizardContent() {
           <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-linear-to-br from-emerald-500 to-emerald-600 mb-4">
             <span className="text-3xl font-bold text-white">S</span>
           </div>
-          <h1 className="text-2xl font-bold text-white">SmartZap</h1>
+          <h1 className="text-2xl font-bold text-white">Disparo</h1>
           <p className="text-zinc-400 mt-1">Configuração inicial</p>
         </div>
 
@@ -1181,7 +1181,7 @@ function WizardContent() {
 
         {/* Footer */}
         <p className="text-center text-zinc-600 text-sm mt-6">
-          SmartZap © {new Date().getFullYear()}
+          Disparo © {new Date().getFullYear()}
         </p>
       </div>
       {/* SQL Modal */}

@@ -10,8 +10,8 @@ import {
 
 export const config = {
     matcher: [
-        // Match all pages except static files and _next
-        '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+        // Match all pages except static files, _next, and the local Supabase REST proxy (/rest/v1/*)
+        '/((?!_next/static|_next/image|favicon.ico|rest/v1/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
     ],
 }
 

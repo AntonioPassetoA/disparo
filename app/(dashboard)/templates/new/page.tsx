@@ -15,10 +15,20 @@ import {
     Loader2,
     Check,
     Save,
-    AlertCircle
+    AlertCircle,
+    Pencil,
+    Plus,
+    Trash2,
 } from 'lucide-react';
 import { GeneratedTemplate } from '@/lib/ai/services/template-agent';
 import { templateService } from '@/lib/whatsapp/template.service';
+import {
+    Dialog,
+    DialogContent,
+    DialogHeader,
+    DialogTitle,
+    DialogFooter,
+} from '@/components/ui/dialog';
 
 export default function NewTemplateProjectPage() {
     const router = useRouter();
@@ -32,11 +42,18 @@ export default function NewTemplateProjectPage() {
     const [quantity, setQuantity] = useState(5);
     const [language, setLanguage] = useState('pt_BR');
     const [universalUrl, setUniversalUrl] = useState('');
+    const [includeUrlButton, setIncludeUrlButton] = useState(false);
     const [strategy, setStrategy] = useState<AIStrategy | null>(null);
 
     // Results State
     const [generatedTemplates, setGeneratedTemplates] = useState<GeneratedTemplate[]>([]);
     const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+    const [editingTemplate, setEditingTemplate] = useState<GeneratedTemplate | null>(null);
+
+    const saveEdit = (updated: GeneratedTemplate) => {
+        setGeneratedTemplates(prev => prev.map(t => t.id === updated.id ? updated : t));
+        setEditingTemplate(null);
+    };
 
     // Generation Handler
     const handleGenerate = async () => {
@@ -55,15 +72,23 @@ export default function NewTemplateProjectPage() {
 
             let templates = response.templates;
 
-            // Apply universal URL if provided
-            if (universalUrl && templates) {
-                templates = templates.map(t => ({
-                    ...t,
-                    buttons: t.buttons?.map(b => ({
-                        ...b,
-                        url: b.type === 'URL' ? universalUrl : b.url
-                    }))
-                }));
+            if (templates) {
+                if (!includeUrlButton) {
+                    // User opted out of URL buttons — strip them entirely.
+                    templates = templates.map(t => ({
+                        ...t,
+                        buttons: t.buttons?.filter(b => b.type !== 'URL'),
+                    }));
+                } else if (universalUrl) {
+                    // Apply universal URL to every URL-type button.
+                    templates = templates.map(t => ({
+                        ...t,
+                        buttons: t.buttons?.map(b => ({
+                            ...b,
+                            url: b.type === 'URL' ? universalUrl : b.url,
+                        })),
+                    }));
+                }
             }
 
             setGeneratedTemplates(templates);
@@ -191,15 +216,34 @@ export default function NewTemplateProjectPage() {
                         </div>
 
                         <div className="bg-white dark:bg-zinc-900 border dark:border-zinc-800 p-4 rounded-xl">
-                            <label className="block text-sm font-medium mb-2">URL Padrão (Opcional)</label>
-                            <input
-                                type="url"
-                                value={universalUrl}
-                                onChange={(e) => setUniversalUrl(e.target.value)}
-                                placeholder="https://seu-site.com"
-                                className="w-full p-2 rounded bg-zinc-50 dark:bg-zinc-950 border dark:border-zinc-700"
-                            />
-                            <p className="text-xs text-zinc-500 mt-1">Será usada nos botões dos templates gerados.</p>
+                            <label className="flex items-center justify-between cursor-pointer">
+                                <div>
+                                    <span className="block text-sm font-medium">Incluir botão com link?</span>
+                                    <span className="block text-xs text-zinc-500 mt-1">
+                                        Se desligado, os templates não terão botões de URL.
+                                    </span>
+                                </div>
+                                <input
+                                    type="checkbox"
+                                    checked={includeUrlButton}
+                                    onChange={(e) => setIncludeUrlButton(e.target.checked)}
+                                    className="w-5 h-5 accent-emerald-600 cursor-pointer"
+                                />
+                            </label>
+
+                            {includeUrlButton && (
+                                <div className="mt-4">
+                                    <label className="block text-sm font-medium mb-2">URL Padrão (Opcional)</label>
+                                    <input
+                                        type="url"
+                                        value={universalUrl}
+                                        onChange={(e) => setUniversalUrl(e.target.value)}
+                                        placeholder="https://seu-site.com"
+                                        className="w-full p-2 rounded bg-zinc-50 dark:bg-zinc-950 border dark:border-zinc-700"
+                                    />
+                                    <p className="text-xs text-zinc-500 mt-1">Será usada nos botões dos templates gerados.</p>
+                                </div>
+                            )}
                         </div>
 
                         <button
@@ -272,11 +316,20 @@ export default function NewTemplateProjectPage() {
                                         : 'border-transparent bg-white dark:bg-zinc-900 shadow-sm'}
                 `}
                             >
-                                {selectedIds.has(t.id) && (
-                                    <div className="absolute top-2 right-2 p-1 bg-emerald-500 text-white rounded-full">
-                                        <Check className="w-3 h-3" />
-                                    </div>
-                                )}
+                                <div className="absolute top-2 right-2 flex items-center gap-1">
+                                    <button
+                                        onClick={(e) => { e.stopPropagation(); setEditingTemplate(t); }}
+                                        className="p-1.5 bg-zinc-200 hover:bg-zinc-300 dark:bg-zinc-700 dark:hover:bg-zinc-600 text-zinc-700 dark:text-zinc-200 rounded-full transition-colors"
+                                        title="Editar template"
+                                    >
+                                        <Pencil className="w-3 h-3" />
+                                    </button>
+                                    {selectedIds.has(t.id) && (
+                                        <div className="p-1.5 bg-emerald-500 text-white rounded-full">
+                                            <Check className="w-3 h-3" />
+                                        </div>
+                                    )}
+                                </div>
 
                                 {/* Header */}
                                 <div className="mb-3">
@@ -334,6 +387,196 @@ export default function NewTemplateProjectPage() {
                     </div>
                 </div>
             )}
+
+            <TemplateEditModal
+                template={editingTemplate}
+                onClose={() => setEditingTemplate(null)}
+                onSave={saveEdit}
+            />
         </div>
+    );
+}
+
+// ============================================================================
+// TEMPLATE EDIT MODAL
+// ============================================================================
+
+function TemplateEditModal({
+    template,
+    onClose,
+    onSave,
+}: {
+    template: GeneratedTemplate | null;
+    onClose: () => void;
+    onSave: (t: GeneratedTemplate) => void;
+}) {
+    const [draft, setDraft] = React.useState<GeneratedTemplate | null>(template);
+
+    React.useEffect(() => {
+        setDraft(template);
+    }, [template]);
+
+    if (!draft) return null;
+
+    const updateField = <K extends keyof GeneratedTemplate>(key: K, value: GeneratedTemplate[K]) => {
+        setDraft({ ...draft, [key]: value });
+    };
+
+    const setHeaderText = (text: string) => {
+        updateField('header', text ? { format: 'TEXT', text } : undefined);
+    };
+
+    const setFooterText = (text: string) => {
+        updateField('footer', text ? { text } : undefined);
+    };
+
+    const updateButton = (idx: number, patch: Partial<{ text: string; url: string }>) => {
+        const buttons = (draft.buttons || []).map((b, i) => i === idx ? { ...b, ...patch } : b);
+        updateField('buttons', buttons);
+    };
+
+    const addButton = () => {
+        const buttons = [...(draft.buttons || []), { type: 'URL' as const, text: '', url: '' }];
+        if (buttons.length > 3) return; // Meta limita 3 botões
+        updateField('buttons', buttons);
+    };
+
+    const removeButton = (idx: number) => {
+        const buttons = (draft.buttons || []).filter((_, i) => i !== idx);
+        updateField('buttons', buttons.length ? buttons : undefined);
+    };
+
+    const charCount = draft.content?.length || 0;
+
+    return (
+        <Dialog open={!!template} onOpenChange={(open) => !open && onClose()}>
+            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+                <DialogHeader>
+                    <DialogTitle>Editar Template</DialogTitle>
+                </DialogHeader>
+
+                <div className="space-y-4 py-2">
+                    {/* Nome */}
+                    <div>
+                        <label className="block text-sm font-medium mb-1">Nome interno</label>
+                        <input
+                            value={draft.name}
+                            onChange={(e) => updateField('name', e.target.value)}
+                            className="w-full p-2 rounded border dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 font-mono text-sm"
+                            placeholder="ex: confirmacao_consulta"
+                        />
+                        <p className="text-xs text-zinc-500 mt-1">Só minúsculas, números e underscore.</p>
+                    </div>
+
+                    {/* Header */}
+                    <div>
+                        <label className="block text-sm font-medium mb-1">Cabeçalho (opcional)</label>
+                        <input
+                            value={draft.header?.text || ''}
+                            onChange={(e) => setHeaderText(e.target.value)}
+                            className="w-full p-2 rounded border dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950"
+                            placeholder="Título curto, máx 60 caracteres"
+                            maxLength={60}
+                        />
+                    </div>
+
+                    {/* Body */}
+                    <div>
+                        <div className="flex items-center justify-between mb-1">
+                            <label className="block text-sm font-medium">Corpo da mensagem *</label>
+                            <span className={`text-xs ${charCount > 1024 ? 'text-red-500' : 'text-zinc-500'}`}>
+                                {charCount}/1024
+                            </span>
+                        </div>
+                        <textarea
+                            value={draft.content}
+                            onChange={(e) => updateField('content', e.target.value)}
+                            className="w-full h-32 p-2 rounded border dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 resize-none"
+                            placeholder="Olá {{1}}, sua consulta em {{2}}..."
+                        />
+                        <p className="text-xs text-zinc-500 mt-1">
+                            Use {'{{'}1{'}}'}, {'{{'}2{'}}'} etc para variáveis. Meta permite até 1024 caracteres.
+                        </p>
+                    </div>
+
+                    {/* Footer */}
+                    <div>
+                        <label className="block text-sm font-medium mb-1">Rodapé (opcional)</label>
+                        <input
+                            value={draft.footer?.text || ''}
+                            onChange={(e) => setFooterText(e.target.value)}
+                            className="w-full p-2 rounded border dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950"
+                            placeholder="Responda SAIR para parar."
+                            maxLength={60}
+                        />
+                    </div>
+
+                    {/* Buttons */}
+                    <div>
+                        <div className="flex items-center justify-between mb-2">
+                            <label className="block text-sm font-medium">Botões (até 3)</label>
+                            {(draft.buttons?.length || 0) < 3 && (
+                                <button
+                                    type="button"
+                                    onClick={addButton}
+                                    className="text-xs text-emerald-600 hover:text-emerald-700 flex items-center gap-1"
+                                >
+                                    <Plus className="w-3 h-3" /> Adicionar
+                                </button>
+                            )}
+                        </div>
+                        <div className="space-y-2">
+                            {(draft.buttons || []).map((btn, i) => (
+                                <div key={i} className="flex gap-2 items-start">
+                                    <div className="flex-1 grid grid-cols-2 gap-2">
+                                        <input
+                                            value={btn.text}
+                                            onChange={(e) => updateButton(i, { text: e.target.value })}
+                                            placeholder="Texto do botão"
+                                            className="p-2 rounded border dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 text-sm"
+                                            maxLength={25}
+                                        />
+                                        <input
+                                            value={btn.url}
+                                            onChange={(e) => updateButton(i, { url: e.target.value })}
+                                            placeholder="https://..."
+                                            className="p-2 rounded border dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 text-sm"
+                                        />
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => removeButton(i)}
+                                        className="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded"
+                                        title="Remover"
+                                    >
+                                        <Trash2 className="w-4 h-4" />
+                                    </button>
+                                </div>
+                            ))}
+                            {(!draft.buttons || draft.buttons.length === 0) && (
+                                <p className="text-xs text-zinc-500 italic">Nenhum botão. Clique em "Adicionar" pra incluir.</p>
+                            )}
+                        </div>
+                    </div>
+                </div>
+
+                <DialogFooter>
+                    <button
+                        onClick={onClose}
+                        className="px-4 py-2 text-sm text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg"
+                    >
+                        Cancelar
+                    </button>
+                    <button
+                        onClick={() => onSave(draft)}
+                        disabled={!draft.name || !draft.content}
+                        className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-medium disabled:opacity-50 flex items-center gap-2"
+                    >
+                        <Save className="w-4 h-4" />
+                        Salvar
+                    </button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     );
 }

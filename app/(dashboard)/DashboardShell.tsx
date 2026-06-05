@@ -523,18 +523,14 @@ export function DashboardShell({
         gcTime: 10 * 60 * 1000,
         refetchInterval: (query) => {
             const data = query.state.data
-            const isSetupComplete = data &&
-                data.services.database?.status === 'ok' &&
-                data.services.redis?.status === 'ok' &&
-                data.services.qstash?.status === 'ok'
+            const isSetupComplete = data && data.services.database?.status === 'ok'
             return isSetupComplete ? false : 30000 // Polling a cada 30s se não estiver configurado
         },
     })
 
+    // Local dev: only block on database. Redis/QStash are optional features.
     const needsSetup = !healthStatus ||
-        healthStatus.services.database?.status !== 'ok' ||
-        healthStatus.services.redis.status !== 'ok' ||
-        healthStatus.services.qstash.status !== 'ok'
+        healthStatus.services.database?.status !== 'ok'
 
     const navItems = [
         { path: '/', label: 'Dashboard', icon: LayoutDashboard },
@@ -593,7 +589,7 @@ export function DashboardShell({
                             <Zap className="text-white" size={20} fill="currentColor" />
                         </div>
                         <div>
-                            <span className="text-xl font-bold text-white tracking-tight block">SmartZap</span>
+                            <span className="text-xl font-bold text-white tracking-tight block">Disparo</span>
                             <span className="text-[10px] text-gray-500 uppercase tracking-widest font-medium">Workspace</span>
                         </div>
                         <button
@@ -647,7 +643,7 @@ export function DashboardShell({
                                 </span>
                             </div>
                             <div className="flex-1 min-w-0 text-left">
-                                <p className="text-sm font-medium text-white truncate">{companyName || 'SmartZap'}</p>
+                                <p className="text-sm font-medium text-white truncate">{companyName || 'Disparo'}</p>
                                 <p className="text-xs text-gray-500 truncate">Administrador</p>
                             </div>
                             {isLoggingOut ? (

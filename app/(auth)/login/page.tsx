@@ -94,7 +94,7 @@ function LoginForm() {
           <span className="text-3xl font-bold text-white">S</span>
         </div>
         <h1 className="text-2xl font-bold text-white">
-          {companyName || 'SmartZap'}
+          {companyName || 'Disparo'}
         </h1>
         <p className="text-zinc-400 mt-1">Entre para continuar</p>
       </div>
@@ -144,7 +144,7 @@ function LoginForm() {
 
       {/* Footer */}
       <p className="text-center text-zinc-600 text-sm mt-6">
-        SmartZap © {new Date().getFullYear()}
+        Disparo © {new Date().getFullYear()}
       </p>
     </div>
   )

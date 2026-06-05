@@ -111,7 +111,7 @@ export default function BootstrapPage() {
           <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-linear-to-br from-emerald-500 to-emerald-600 mb-4">
             <span className="text-3xl font-bold text-white">S</span>
           </div>
-          <h1 className="text-2xl font-bold text-white">SmartZap</h1>
+          <h1 className="text-2xl font-bold text-white">Disparo</h1>
           <p className="text-zinc-400 mt-1">Configuração inicial</p>
         </div>
 
@@ -221,7 +221,7 @@ export default function BootstrapPage() {
                   </li>
                   <li className="flex gap-2">
                     <span className="shrink-0 w-5 h-5 rounded-full bg-zinc-700 text-zinc-300 text-xs flex items-center justify-center">3</span>
-                    <span>Nome: <code className="bg-zinc-700 px-1.5 py-0.5 rounded text-emerald-400">SmartZap Setup</code></span>
+                    <span>Nome: <code className="bg-zinc-700 px-1.5 py-0.5 rounded text-emerald-400">Disparo Setup</code></span>
                   </li>
                   <li className="flex gap-2">
                     <span className="shrink-0 w-5 h-5 rounded-full bg-zinc-700 text-zinc-300 text-xs flex items-center justify-center">4</span>

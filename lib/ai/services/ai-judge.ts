@@ -1,7 +1,29 @@
 import { generateObject } from 'ai'
 import { createGoogleGenerativeAI } from '@ai-sdk/google'
+import { createOpenAI } from '@ai-sdk/openai'
+import { createAnthropic } from '@ai-sdk/anthropic'
 import { JudgmentSchema, type Judgment } from '../schemas/template-schemas'
 import { PROHIBITED_WORDS } from '../tools/validate-utility'
+
+type Provider = 'google' | 'openai' | 'anthropic'
+
+const DEFAULT_MODELS: Record<Provider, string> = {
+    google: 'gemini-2.5-flash',
+    openai: 'gpt-4o-mini',
+    anthropic: 'claude-haiku-4-5-20251001',
+}
+
+function resolveModel(provider: Provider, modelId: string | undefined, apiKey: string) {
+    const id = modelId || DEFAULT_MODELS[provider]
+    switch (provider) {
+        case 'google':
+            return createGoogleGenerativeAI({ apiKey })(id)
+        case 'openai':
+            return createOpenAI({ apiKey })(id)
+        case 'anthropic':
+            return createAnthropic({ apiKey })(id)
+    }
+}
 
 // ============================================================================
 // AI JUDGE SERVICE
@@ -65,6 +87,8 @@ Analise o template acima e retorne:
 
 export interface JudgeOptions {
     apiKey: string
+    /** Provider for the judge LLM. Defaults to 'google' for backward compatibility. */
+    provider?: Provider
     model?: string
 }
 
@@ -75,8 +99,8 @@ export async function judgeTemplate(
     template: { name?: string; header: string | null; body: string },
     options: JudgeOptions
 ): Promise<Judgment> {
-    const google = createGoogleGenerativeAI({ apiKey: options.apiKey })
-    const model = google(options.model || 'gemini-2.5-flash')
+    const provider: Provider = options.provider || 'google'
+    const model = resolveModel(provider, options.model, options.apiKey)
 
     const prompt = buildJudgePrompt(template.header, template.body)
     const templateName = template.name || 'unknown'

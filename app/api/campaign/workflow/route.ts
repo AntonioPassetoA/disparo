@@ -104,31 +104,37 @@ export const { POST } = serve<CampaignWorkflowInput>(
             // Build body parameters with contact name + static variables
             const bodyParameters = buildBodyParameters(contact.name, templateVariables)
 
-            const response = await fetch(
-              `https://graph.facebook.com/v24.0/${phoneNumberId}/messages`,
-              {
-                method: 'POST',
-                headers: {
-                  'Authorization': `Bearer ${accessToken}`,
-                  'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({
-                  messaging_product: 'whatsapp',
-                  to: contact.phone,
-                  type: 'template',
-                  template: {
-                    name: templateName,
-                    language: { code: 'pt_BR' },
-                    components: [
-                      {
-                        type: 'body',
-                        parameters: bodyParameters,
+            // LOCAL DEV MOCK: skip Meta and synthesize a successful send response.
+            const mockMeta = process.env.MOCK_META_API === 'true'
+            const response: Response = mockMeta
+              ? new Response(JSON.stringify({
+                  messages: [{ id: `wamid.mock_${Date.now()}_${Math.random().toString(36).slice(2, 8)}` }],
+                }), { status: 200, headers: { 'content-type': 'application/json' } })
+              : await fetch(
+                  `https://graph.facebook.com/v24.0/${phoneNumberId}/messages`,
+                  {
+                    method: 'POST',
+                    headers: {
+                      'Authorization': `Bearer ${accessToken}`,
+                      'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                      messaging_product: 'whatsapp',
+                      to: contact.phone,
+                      type: 'template',
+                      template: {
+                        name: templateName,
+                        language: { code: 'pt_BR' },
+                        components: [
+                          {
+                            type: 'body',
+                            parameters: bodyParameters,
+                          },
+                        ],
                       },
-                    ],
-                  },
-                }),
-              }
-            )
+                    }),
+                  }
+                )
 
             const data = await response.json()
 

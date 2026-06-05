@@ -27,6 +27,18 @@ export interface WhatsAppCredentials {
  * @returns Credentials or null if not configured
  */
 export async function getWhatsAppCredentials(): Promise<WhatsAppCredentials | null> {
+  // 0. LOCAL DEV MOCK: synthesize fake credentials so the UI / send flows behave as configured.
+  // The actual Meta API calls are skipped elsewhere when MOCK_META_API=true.
+  if (process.env.MOCK_META_API === 'true') {
+    return {
+      phoneNumberId: process.env.WHATSAPP_PHONE_ID || '000000000000000',
+      businessAccountId: process.env.WHATSAPP_BUSINESS_ACCOUNT_ID || '000000000000000',
+      accessToken: process.env.WHATSAPP_TOKEN || 'mock_access_token_local_dev',
+      displayPhoneNumber: '+55 11 99999-0000',
+      verifiedName: 'Disparo Dev (mock)',
+    }
+  }
+
   // 1. Try Redis first
   if (isRedisAvailable() && redis) {
     try {

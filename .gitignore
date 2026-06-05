@@ -51,3 +51,6 @@ coverage/
 
 # Backups / Utility
 tmp/
+
+# Claude Code harness (local-only)
+.claude/

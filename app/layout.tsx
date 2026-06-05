@@ -10,7 +10,7 @@ const inter = Inter({
 })
 
 export const metadata: Metadata = {
-  title: 'SmartZap - WhatsApp Manager',
+  title: 'Disparo - WhatsApp Manager',
   description: 'Plataforma de automação de marketing via WhatsApp',
 }
 
