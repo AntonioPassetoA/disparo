@@ -17,7 +17,14 @@ export const config = {
 
 // Routes that don't require user authentication
 const PUBLIC_PAGES = ['/login', '/setup', '/debug-auth']
-const PUBLIC_API_ROUTES = ['/api/auth', '/api/webhook', '/api/health', '/api/system', '/api/setup', '/api/debug', '/api/database', '/api/campaign/workflow', '/api/account/alerts']
+const PUBLIC_API_ROUTES = ['/api/auth', '/api/webhook', '/api/health', '/api/system', '/api/setup', '/api/debug', '/api/database', '/api/campaign/workflow', '/api/campaign/workflow-local', '/api/account/alerts']
+
+// Casa a rota exata ou suas sub-rotas. Antes era só startsWith, então
+// '/api/campaign/workflow' também liberava qualquer rota que começasse com esse
+// texto (ex.: '/api/campaign/workflow-local') sem autenticação.
+// workflow-local é liberado aqui de propósito: a própria rota exige o token interno.
+const matchesRoute = (pathname: string, route: string) =>
+    pathname === route || pathname.startsWith(route + '/')
 
 export async function proxy(request: NextRequest) {
     const pathname = request.nextUrl.pathname
@@ -61,7 +68,7 @@ export async function proxy(request: NextRequest) {
     // ==========================================================================
     if (pathname.startsWith('/api/')) {
         // Auth endpoints are always public
-        if (PUBLIC_API_ROUTES.some(route => pathname.startsWith(route))) {
+        if (PUBLIC_API_ROUTES.some(route => matchesRoute(pathname, route))) {
             return NextResponse.next()
         }
 

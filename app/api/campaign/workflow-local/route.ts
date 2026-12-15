@@ -4,11 +4,14 @@ import { supabase } from '@/lib/supabase'
 import { CampaignStatus } from '@/types'
 import { getUserFriendlyMessage } from '@/lib/whatsapp-errors'
 import { isBaileysConnected, sendBaileysText } from '@/lib/baileys/client'
+import { INTERNAL_TOKEN_HEADER, isValidInternalToken } from '@/lib/internal-token'
 
 // Local-only inline dispatcher. Mirrors what /api/campaign/workflow does but
 // without @upstash/workflow's QStash callbacks — those require a real QStash
 // token even when the body is mocked, which makes localhost dev impossible.
-// Refuses to run outside localhost/127.0.0.1 to avoid being abused in prod.
+// Só aceita chamadas internas do próprio servidor (header x-internal-token,
+// enviado pelo /api/campaign/dispatch). O header Host NÃO serve como proteção,
+// porque é o cliente que define o valor dele.
 
 interface Contact { phone: string; name: string }
 interface Body {
@@ -53,10 +56,8 @@ async function updateContactStatus(
 }
 
 export async function POST(request: NextRequest) {
-  const host = request.headers.get('host') || ''
-  const isLocal = host.startsWith('localhost') || host.startsWith('127.0.0.1')
-  if (!isLocal) {
-    return NextResponse.json({ error: 'workflow-local is localhost-only' }, { status: 403 })
+  if (!isValidInternalToken(request.headers.get(INTERNAL_TOKEN_HEADER))) {
+    return NextResponse.json({ error: 'workflow-local aceita apenas chamadas internas' }, { status: 403 })
   }
 
   const body = (await request.json()) as Body

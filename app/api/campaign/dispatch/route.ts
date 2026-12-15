@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabase'
 import { flowDb } from '@/lib/supabase-db'
 
 import { ContactStatus } from '@/types'
+import { INTERNAL_TOKEN_HEADER, getInternalToken } from '@/lib/internal-token'
 
 interface DispatchContact {
   phone: string
@@ -179,9 +180,14 @@ export async function POST(request: NextRequest) {
       // called directly. /api/campaign/workflow-local is the inline equivalent.
       console.log('[Dispatch] Localhost detected - calling workflow-local (inline send)')
 
+      const internalToken = getInternalToken()
+      if (!internalToken) {
+        throw new Error('MASTER_PASSWORD não configurado: necessário para o envio local.')
+      }
+
       const response = await fetch(`${baseUrl}/api/campaign/workflow-local`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', [INTERNAL_TOKEN_HEADER]: internalToken },
         body: JSON.stringify(workflowPayload),
       })
 
